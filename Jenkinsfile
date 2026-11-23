@@ -1,23 +1,70 @@
 pipeline {
     agent any
 
+    tools {
+        nodejs 'NodeJS-22'
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
     stages {
-        stage('Checkout') {
+        stage('Checkout GitHub') {
             steps {
                 checkout scm
-                echo 'CareerFlow source code retrieved successfully'
             }
         }
 
-        stage('Verify Repository') {
+        stage('Verify Node.js') {
             steps {
                 sh '''
-                    echo "Checking CareerFlow project files..."
-                    git --version
-                    test -f frontend/package.json
-                    test -f backend/package.json
-                    test -f docker-compose.yml
-                    echo "CareerFlow repository verified!"
+                    node --version
+                    npm --version
+                '''
+            }
+        }
+
+        stage('Install Backend Dependencies') {
+            steps {
+                dir('backend') {
+                    sh 'npm ci'
+                }
+            }
+        }
+
+        stage('Backend Syntax Check') {
+            steps {
+                sh '''
+                    find backend -name "*.js" \
+                    -not -path "*/node_modules/*" \
+                    -print0 | xargs -0 -r -n1 node --check
+                '''
+            }
+        }
+
+        stage('Install Frontend Dependencies') {
+            steps {
+                dir('frontend') {
+                    sh 'npm ci'
+                }
+            }
+        }
+
+        stage('Frontend Production Build') {
+            steps {
+                dir('frontend') {
+                    sh 'npm run build'
+                }
+            }
+        }
+
+        stage('Verify Build Output') {
+            steps {
+                sh '''
+                    test -f frontend/dist/index.html
+                    echo "Frontend build verified!"
                 '''
             }
         }
@@ -25,11 +72,11 @@ pipeline {
 
     post {
         success {
-            echo 'CareerFlow CI initial verification PASSED!'
+            echo 'CareerFlow CI Build PASSED!'
         }
 
         failure {
-            echo 'CareerFlow CI initial verification FAILED!'
+            echo 'CareerFlow CI Build FAILED!'
         }
     }
 }
