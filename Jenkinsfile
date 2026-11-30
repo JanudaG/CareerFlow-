@@ -1,16 +1,26 @@
 pipeline {
-    agent any
+    agent {
+        label 'rootless-user-agent'
+    }
 
     triggers {
         pollSCM('* * * * *')
-}
+    }
+
     tools {
         nodejs 'NodeJS-22'
+    }
+
+    environment {
+        DOCKER_HOST = 'unix:///run/user/1001/docker.sock'
+        FRONTEND_IMAGE = 'careerflow-frontend:ci'
+        BACKEND_IMAGE = 'careerflow-backend:ci'
     }
 
     options {
         timestamps()
         disableConcurrentBuilds()
+        skipDefaultCheckout()
     }
 
     stages {
@@ -20,11 +30,34 @@ pipeline {
             }
         }
 
+        stage('Check Project Files') {
+            steps {
+                sh '''
+                    test -f frontend/package.json
+                    test -f backend/package.json
+                    test -f frontend/Dockerfile
+                    test -f backend/Dockerfile
+                    test -f docker-compose.yml
+                    echo "Project files verified!"
+                '''
+            }
+        }
+
         stage('Verify Node.js') {
             steps {
                 sh '''
                     node --version
                     npm --version
+                '''
+            }
+        }
+
+        stage('Check Docker') {
+            steps {
+                sh '''
+                    docker --version
+                    docker compose version
+                    docker ps
                 '''
             }
         }
@@ -47,10 +80,26 @@ pipeline {
             }
         }
 
+        stage('Backend Security Audit') {
+            steps {
+                dir('backend') {
+                    sh 'npm audit --audit-level=high'
+                }
+            }
+        }
+
         stage('Install Frontend Dependencies') {
             steps {
                 dir('frontend') {
                     sh 'npm ci'
+                }
+            }
+        }
+
+        stage('Frontend Lint') {
+            steps {
+                dir('frontend') {
+                    sh 'npm run lint'
                 }
             }
         }
@@ -68,6 +117,28 @@ pipeline {
                 sh '''
                     test -f frontend/dist/index.html
                     echo "Frontend build verified!"
+                '''
+            }
+        }
+
+        stage('Build Frontend Docker Image') {
+            steps {
+                sh 'docker build -t "$FRONTEND_IMAGE" frontend'
+            }
+        }
+
+        stage('Build Backend Docker Image') {
+            steps {
+                sh 'docker build -t "$BACKEND_IMAGE" backend'
+            }
+        }
+
+        stage('Verify Docker Images') {
+            steps {
+                sh '''
+                    docker image inspect "$FRONTEND_IMAGE" > /dev/null
+                    docker image inspect "$BACKEND_IMAGE" > /dev/null
+                    docker images
                 '''
             }
         }
