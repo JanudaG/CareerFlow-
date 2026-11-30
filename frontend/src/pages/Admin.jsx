@@ -1,6 +1,5 @@
 
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import "./Admin.css";
 
@@ -21,20 +20,22 @@ const tabs = [
 ];
 
 export default function Admin() {
-  const navigate = useNavigate();
   const [tab, setTab] = useState("Overview");
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+  let active = true;
+
+  const timer = setTimeout(() => {
     if (!endpoints[tab]) {
       setData(null);
       setError("");
+      setLoading(false);
       return;
     }
 
-    let active = true;
     setLoading(true);
     setError("");
     setData(null);
@@ -45,21 +46,22 @@ export default function Admin() {
       })
       .catch((err) => {
         if (active) {
-          setError(err.response?.data?.message || "Failed to load data");
+          setError(
+            err.response?.data?.message ||
+            "Failed to load data"
+          );
         }
       })
       .finally(() => {
         if (active) setLoading(false);
       });
+  }, 0);
 
-    return () => { active = false; };
-  }, [tab]);
-
-  const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    navigate("/login", { replace: true });
+  return () => {
+    active = false;
+    clearTimeout(timer);
   };
+}, [tab]);
 
   const stats = [
     ["Job Seekers", data?.totalJobSeekers],

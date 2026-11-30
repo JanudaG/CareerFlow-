@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { api } from "../lib/api";
 import { Link, useNavigate } from "react-router-dom";
 import "./Login.css";
@@ -9,7 +9,6 @@ function Login() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -60,19 +59,6 @@ function Login() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleSocialLogin = (provider) => {
-    if (!role) {
-      setError(
-        `Please select a role before using ${provider}.`
-      );
-      return;
-    }
-
-    setError(
-      `${provider} login is not available yet.`
-    );
   };
 
   return (

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Briefcase, X, Trash2, Undo2, Plus, Eye, Pencil,
   Search, ChevronLeft, ChevronRight, MapPin,
@@ -862,8 +862,12 @@ export default function JobSeeker() {
   }, []);
 
   useEffect(() => {
+  const timer = setTimeout(() => {
     load();
-  }, [load]);
+  }, 0);
+
+  return () => clearTimeout(timer);
+}, [load]);
 
   const startApply = (job) => {
     setViewJob(null);

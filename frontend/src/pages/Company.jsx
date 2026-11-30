@@ -1,5 +1,5 @@
 
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Briefcase, Plus, X, Eye, Pencil, Trash2, Search,
   ChevronLeft, ChevronRight, MapPin, Users,
@@ -817,8 +817,12 @@ export default function Company() {
   }, []);
 
   useEffect(() => {
+  const timer = setTimeout(() => {
     load();
-  }, [load]);
+  }, 0);
+
+  return () => clearTimeout(timer);
+}, [load]);
 
   const openCreate = () => {
     setFormJob(null);
