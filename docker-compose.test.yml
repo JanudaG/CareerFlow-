@@ -1,0 +1,6 @@
+services:
+  frontend:
+    image: careerflow-frontend:prod-test
+
+  backend:
+    image: careerflow-backend:prod-test

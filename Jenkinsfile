@@ -30,14 +30,17 @@ pipeline {
             }
         }
 
-        stage('Check Project Files') {
+	stage('Check Project Files') {
             steps {
                 sh '''
                     test -f frontend/package.json
                     test -f backend/package.json
                     test -f frontend/Dockerfile
+                    test -f frontend/Dockerfile.prod
+                    test -f frontend/nginx.conf
                     test -f backend/Dockerfile
                     test -f docker-compose.yml
+                    test -f docker-compose.prod.yml
                     echo "Project files verified!"
                 '''
             }
@@ -130,7 +133,7 @@ stage('Frontend Security Audit') {
 
         stage('Build Frontend Docker Image') {
             steps {
-                sh 'docker build -t "$FRONTEND_IMAGE" frontend'
+		sh 'docker build -f frontend/Dockerfile.prod -t "$FRONTEND_IMAGE" frontend'
             }
         }
 
