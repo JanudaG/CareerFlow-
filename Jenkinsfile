@@ -142,6 +142,32 @@ pipeline {
                 '''
             }
         }
+        stage('Push Docker Images to Docker Hub') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKERHUB_USERNAME',
+                    passwordVariable: 'DOCKERHUB_TOKEN'
+                )]) {
+                    sh '''
+                        set +x
+
+                        export DOCKER_CONFIG="$(mktemp -d)"
+                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+                        printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+
+                        docker tag "$FRONTEND_IMAGE" "$DOCKERHUB_USERNAME/careerflow-frontend:latest"
+                        docker tag "$BACKEND_IMAGE" "$DOCKERHUB_USERNAME/careerflow-backend:latest"
+
+                        docker push "$DOCKERHUB_USERNAME/careerflow-frontend:latest"
+                        docker push "$DOCKERHUB_USERNAME/careerflow-backend:latest"
+
+                        echo "Docker images pushed successfully!"
+                    '''
+                }
+            }
+        }
     }
 
     post {
