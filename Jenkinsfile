@@ -95,6 +95,13 @@ pipeline {
                 }
             }
         }
+stage('Frontend Security Audit') {
+    steps {
+        dir('frontend') {
+            sh 'npm audit --audit-level=high'
+        }
+    }
+}
 
         stage('Frontend Lint') {
             steps {
