@@ -1,0 +1,211 @@
+pipeline {
+    agent {
+        label 'rootless-user-agent'
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        skipDefaultCheckout()
+    }
+
+    parameters {
+        string(
+            name: 'AZURE_VM_IP',
+            defaultValue: '',
+            description: 'Azure VM public IP address'
+        )
+        string(
+            name: 'AZURE_VM_USER',
+            defaultValue: 'azureuser',
+            description: 'Azure VM SSH username'
+        )
+    }
+
+    stages {
+
+        stage('Checkout GitHub') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Check Deployment Files') {
+            steps {
+                sh '''
+                    test -f docker-compose.prod.yml
+                    echo "Deployment files verified!"
+                '''
+            }
+        }
+
+        stage('Validate Deployment Target') {
+            steps {
+                script {
+                    if (!(params.AZURE_VM_IP ==~ /[0-9]+(\\.[0-9]+){3}/)) {
+                        error('Valid Azure VM IP is required')
+                    }
+
+                    if (!(params.AZURE_VM_USER ==~ /[a-z_][a-z0-9_-]*/)) {
+                        error('Valid SSH username is required')
+                    }
+                }
+            }
+        }
+
+        stage('Check Azure Connection') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'azure-vm-ssh',
+                        keyFileVariable: 'SSH_KEY'
+                    )
+                ]) {
+                    sh '''
+                        ssh -i "$SSH_KEY" \
+                            -o BatchMode=yes \
+                            -o StrictHostKeyChecking=yes \
+                            -o ConnectTimeout=15 \
+                            "$AZURE_VM_USER@$AZURE_VM_IP" \
+                            'echo Azure VM connected successfully!'
+                    '''
+                }
+            }
+        }
+
+        stage('Check Remote Docker') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'azure-vm-ssh',
+                        keyFileVariable: 'SSH_KEY'
+                    )
+                ]) {
+                    sh '''
+                        ssh -i "$SSH_KEY" \
+                            -o StrictHostKeyChecking=yes \
+                            "$AZURE_VM_USER@$AZURE_VM_IP" \
+                            'docker --version && docker compose version'
+                    '''
+                }
+            }
+        }
+
+        stage('Transfer Deployment Files') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'azure-vm-ssh',
+                        keyFileVariable: 'SSH_KEY'
+                    )
+                ]) {
+                    sh '''
+                        ssh -i "$SSH_KEY" \
+                            -o StrictHostKeyChecking=yes \
+                            "$AZURE_VM_USER@$AZURE_VM_IP" \
+                            'mkdir -p ~/careerflow'
+
+                        scp -i "$SSH_KEY" \
+                            -o StrictHostKeyChecking=yes \
+                            docker-compose.prod.yml \
+                            "$AZURE_VM_USER@$AZURE_VM_IP:~/careerflow/"
+                    '''
+                }
+            }
+        }
+
+        stage('Pull Docker Images') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'azure-vm-ssh',
+                        keyFileVariable: 'SSH_KEY'
+                    )
+                ]) {
+                    sh '''
+                        ssh -i "$SSH_KEY" \
+                            -o StrictHostKeyChecking=yes \
+                            "$AZURE_VM_USER@$AZURE_VM_IP" \
+                            'cd ~/careerflow &&
+                             docker compose -f docker-compose.prod.yml pull'
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy Application') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'azure-vm-ssh',
+                        keyFileVariable: 'SSH_KEY'
+                    )
+                ]) {
+                    sh '''
+                        ssh -i "$SSH_KEY" \
+                            -o StrictHostKeyChecking=yes \
+                            "$AZURE_VM_USER@$AZURE_VM_IP" \
+                            'cd ~/careerflow &&
+                             docker compose -f docker-compose.prod.yml up -d'
+                    '''
+                }
+            }
+        }
+
+        stage('Verify Containers') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'azure-vm-ssh',
+                        keyFileVariable: 'SSH_KEY'
+                    )
+                ]) {
+                    sh '''
+                        ssh -i "$SSH_KEY" \
+                            -o StrictHostKeyChecking=yes \
+                            "$AZURE_VM_USER@$AZURE_VM_IP" '
+                            cd ~/careerflow &&
+                            docker compose -f docker-compose.prod.yml ps &&
+                            for service in frontend backend mongodb; do
+                                docker compose -f docker-compose.prod.yml \
+                                    ps --status running --services |
+                                    grep -qx "$service" || exit 1
+                            done
+                        '
+                    '''
+                }
+            }
+        }
+
+        stage('Smoke Test') {
+            steps {
+                sh '''
+                    curl --fail --silent --show-error \
+                        --connect-timeout 10 \
+                        --max-time 15 \
+                        --retry 10 \
+                        --retry-delay 5 \
+                        --retry-connrefused \
+                        "http://$AZURE_VM_IP/" \
+                        -o /dev/null
+
+                    echo "Application HTTP test passed!"
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'CareerFlow CD Deployment PASSED!'
+        }
+
+        failure {
+            echo 'CareerFlow CD Deployment FAILED!'
+        }
+
+        always {
+            echo 'CareerFlow CD Pipeline Finished.'
+        }
+    }
+}
