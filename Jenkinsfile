@@ -183,6 +183,14 @@ stage('Frontend Security Audit') {
     post {
         success {
             echo 'CareerFlow CI Build PASSED!'
+            echo 'Triggering CareerFlow CD Pipeline...'
+
+            build job: 'CareerFlow-CD',
+                parameters: [
+                    string(name: 'AZURE_VM_IP', value: '20.17.107.45'),
+                    string(name: 'AZURE_VM_USER', value: 'azureuser')
+                ],
+                wait: false
         }
 
         failure {
