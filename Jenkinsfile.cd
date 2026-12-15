@@ -55,14 +55,9 @@ pipeline {
 
         stage('Check Azure Connection') {
             steps {
-                withCredentials([
-                    sshUserPrivateKey(
-                        credentialsId: 'azure-vm-ssh',
-                        keyFileVariable: 'SSH_KEY'
-                    )
-                ]) {
+                sshagent(credentials: ['azure-vm-ssh']) {
                     sh '''
-                        ssh -i "$SSH_KEY" \
+                        ssh \
                             -o BatchMode=yes \
                             -o StrictHostKeyChecking=yes \
                             -o ConnectTimeout=15 \
@@ -75,14 +70,9 @@ pipeline {
 
         stage('Check Remote Docker') {
             steps {
-                withCredentials([
-                    sshUserPrivateKey(
-                        credentialsId: 'azure-vm-ssh',
-                        keyFileVariable: 'SSH_KEY'
-                    )
-                ]) {
+                sshagent(credentials: ['azure-vm-ssh']) {
                     sh '''
-                        ssh -i "$SSH_KEY" \
+                        ssh \
                             -o StrictHostKeyChecking=yes \
                             "$AZURE_VM_USER@$AZURE_VM_IP" \
                             'docker --version && docker compose version'
@@ -93,19 +83,14 @@ pipeline {
 
         stage('Transfer Deployment Files') {
             steps {
-                withCredentials([
-                    sshUserPrivateKey(
-                        credentialsId: 'azure-vm-ssh',
-                        keyFileVariable: 'SSH_KEY'
-                    )
-                ]) {
+                sshagent(credentials: ['azure-vm-ssh']) {
                     sh '''
-                        ssh -i "$SSH_KEY" \
+                        ssh \
                             -o StrictHostKeyChecking=yes \
                             "$AZURE_VM_USER@$AZURE_VM_IP" \
                             'mkdir -p ~/careerflow'
 
-                        scp -i "$SSH_KEY" \
+                        scp \
                             -o StrictHostKeyChecking=yes \
                             docker-compose.prod.yml \
                             "$AZURE_VM_USER@$AZURE_VM_IP:~/careerflow/"
@@ -116,14 +101,9 @@ pipeline {
 
         stage('Pull Docker Images') {
             steps {
-                withCredentials([
-                    sshUserPrivateKey(
-                        credentialsId: 'azure-vm-ssh',
-                        keyFileVariable: 'SSH_KEY'
-                    )
-                ]) {
+                sshagent(credentials: ['azure-vm-ssh']) {
                     sh '''
-                        ssh -i "$SSH_KEY" \
+                        ssh \
                             -o StrictHostKeyChecking=yes \
                             "$AZURE_VM_USER@$AZURE_VM_IP" \
                             'cd ~/careerflow &&
@@ -135,14 +115,9 @@ pipeline {
 
         stage('Deploy Application') {
             steps {
-                withCredentials([
-                    sshUserPrivateKey(
-                        credentialsId: 'azure-vm-ssh',
-                        keyFileVariable: 'SSH_KEY'
-                    )
-                ]) {
+                sshagent(credentials: ['azure-vm-ssh']) {
                     sh '''
-                        ssh -i "$SSH_KEY" \
+                        ssh \
                             -o StrictHostKeyChecking=yes \
                             "$AZURE_VM_USER@$AZURE_VM_IP" \
                             'cd ~/careerflow &&
@@ -154,14 +129,9 @@ pipeline {
 
         stage('Verify Containers') {
             steps {
-                withCredentials([
-                    sshUserPrivateKey(
-                        credentialsId: 'azure-vm-ssh',
-                        keyFileVariable: 'SSH_KEY'
-                    )
-                ]) {
+                sshagent(credentials: ['azure-vm-ssh']) {
                     sh '''
-                        ssh -i "$SSH_KEY" \
+                        ssh \
                             -o StrictHostKeyChecking=yes \
                             "$AZURE_VM_USER@$AZURE_VM_IP" '
                             cd ~/careerflow &&
