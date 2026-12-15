@@ -42,7 +42,7 @@ pipeline {
         stage('Validate Deployment Target') {
             steps {
                 script {
-                    if (!(params.AZURE_VM_IP ==~ /[0-9]+(\\.[0-9]+){3}/)) {
+                    if (!(params.AZURE_VM_IP ==~ /[0-9]+([.][0-9]+){3}/)) {
                         error('Valid Azure VM IP is required')
                     }
 
